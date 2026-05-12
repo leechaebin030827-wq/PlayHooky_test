@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Play Hooky</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ─ 리셋 ─────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --f-sans: 'DM Sans', 'Apple SD Gothic Neo', sans-serif;
+  --f-mono: 'DM Mono', 'Menlo', monospace;
+  --c-bg:   #ffffff;
+  --c-ink:  #111111;
+  --c-mid:  #777777;
+  --c-rule: #e8e8e8;
+  --c-sub:  #f5f5f5;
+}
+
+body {
+  font-family: var(--f-sans);
+  background: var(--c-bg);
+  color: var(--c-ink);
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+}
+
+/* ─ 화면 공통 ────────────────────────────── */
+.screen {
+  position: fixed; top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  display: none; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 60px 48px;
+  background: var(--c-bg);
+}
+.screen.on { display: flex; }
+
+/* ─ 공통 버튼 ───────────────────────────── */
+.btn {
+  font-family: var(--f-mono);
+  font-size: 18px; font-weight: 500;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--c-ink);
+  background: var(--c-bg);
+  border: 1px solid #ccc;
+  padding: 20px 48px;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.btn:hover { background: var(--c-ink); color: var(--c-bg); border-color: var(--c-ink); }
+.btn-fill { background: var(--c-ink); color: var(--c-bg); border-color: var(--c-ink); }
+.btn-fill:hover { background: #333; }
+
+/* ─ 모노 라벨 ───────────────────────────── */
+.label {
+  font-family: var(--f-mono);
+  font-size: 18px; font-weight: 400;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--c-mid);
+}
+
+/* ══════════════════════════════════════════
+   #1  오프닝
+══════════════════════════════════════════ */
+#s-open { gap: 28px; }
+.title-main {
+  font-family: var(--f-sans);
+  font-size: clamp(5rem, 16vw, 12rem);
+  font-weight: 300;
+  letter-spacing: -.04em;
+  line-height: .92;
+  color: var(--c-ink);
+  text-align: center;
+  text-transform: uppercase;
+}
+.title-sub {
+  font-size: clamp(1.4rem, 2.5vw, 2rem);
+  font-weight: 400;
+  color: var(--c-mid);
+  text-align: center;
+  line-height: 1.8;
+}
+
+/* ══════════════════════════════════════════
+   #2  동기화
+══════════════════════════════════════════ */
+#s-sync { gap: 28px; }
+.sync-big { font-size: 6rem; }
+.sync-msg {
+  font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+  font-weight: 300;
+  color: var(--c-ink);
+  text-align: center;
+}
+.bar-track {
+  width: 280px; height: 2px;
+  background: var(--c-rule);
+  position: relative; overflow: visible;
+}
+.bar-fill {
+  position: absolute; top: 0; left: 0;
+  height: 100%; width: 0%;
+  background: var(--c-ink);
+  transition: width .06s linear;
+}
+
+/* ══════════════════════════════════════════
+   #3  스토리
+══════════════════════════════════════════ */
+#s-story { gap: 36px; }
+.story-card {
+  max-width: 620px; width: 100%;
+  border: 1px solid var(--c-rule);
+  padding: 44px 52px;
+  text-align: center;
+}
+.story-text {
+  font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+  font-weight: 400;
+  line-height: 1.75;
+  color: var(--c-ink);
+}
+.story-choices { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+
+/* ══════════════════════════════════════════
+   #4  줌아웃
+══════════════════════════════════════════ */
+#s-zoom { gap: 24px; }
+.zoom-text {
+  font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+  font-weight: 300;
+  color: var(--c-ink);
+  text-align: center;
+  line-height: 1.8;
+  transition: opacity .45s;
+}
+
+/* ══════════════════════════════════════════
+   #5~7  게임
+══════════════════════════════════════════ */
+#s-game { padding: 0; }
+
+#game-canvas { position: absolute; inset: 0; display: block; }
+
+/* 상단 HUD */
+#hud {
+  position: absolute; top: 0; left: 0; right: 0;
+  z-index: 20; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 28px 48px 22px;
+  border-bottom: 1px solid var(--c-rule);
+  background: rgba(255,255,255,.96);
+}
+#hud-left   { display: flex; flex-direction: column; gap: 6px; }
+#hud-sig    { font-family: var(--f-mono); font-size: 16px; font-weight: 500; letter-spacing: .14em; color: var(--c-mid); text-transform: uppercase; }
+#hud-clock  { font-family: var(--f-mono); font-size: 16px; font-weight: 400; letter-spacing: .1em; color: var(--c-mid); }
+#map-btn    { font-family: var(--f-mono); font-size: 18px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--c-mid); background: none; border: none; cursor: pointer; transition: color .2s; pointer-events: auto; }
+#map-btn:hover, #map-btn.on { color: var(--c-ink); }
+#hud-right  { display: flex; align-items: center; gap: 20px; }
+#hud-rule   { width: 1px; height: 40px; background: var(--c-rule); }
+#hud-dist   { font-family: var(--f-mono); font-size: 28px; font-weight: 400; color: var(--c-ink); letter-spacing: -.01em; line-height: 1; }
+#hud-status { font-family: var(--f-mono); font-size: 16px; font-weight: 500; letter-spacing: .1em; color: var(--c-mid); text-transform: uppercase; margin-top: 4px; }
+
+/* 역 이름 */
+#stn-display {
+  position: absolute; left: 0; right: 0; top: 46%;
+  transform: translateY(-54%);
+  text-align: center; pointer-events: none; z-index: 10;
+  transition: opacity .6s;
+}
+#stn-eyebrow { font-family: var(--f-mono); font-size: 18px; letter-spacing: .25em; color: var(--c-mid); text-transform: uppercase; display: block; margin-bottom: 16px; }
+#stn-name   { font-family: var(--f-sans); font-size: clamp(4rem,12vw,10rem); font-weight: 300; letter-spacing: -.04em; color: #dedede; line-height: .9; text-transform: uppercase; }
+
+/* 플로팅 버튼 패널 (중앙 하단) */
+#btm {
+  position: absolute;
+  bottom: 48px; left: 50%; transform: translateX(-50%);
+  z-index: 30; pointer-events: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  width: max-content; max-width: 90vw;
+}
+#btm-label { font-family: var(--f-mono); font-size: 18px; font-weight: 400; letter-spacing: .12em; color: var(--c-mid); text-transform: uppercase; }
+#btm-btns  { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+#btm-btns button {
+  font-family: var(--f-mono); font-size: 18px; font-weight: 500; letter-spacing: .1em;
+  color: var(--c-ink); background: rgba(255,255,255,.96); border: 1px solid #bbb;
+  padding: 20px 36px; cursor: pointer; text-transform: uppercase;
+  display: flex; align-items: center; gap: 10px;
+  transition: background .15s, color .15s, border-color .15s;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 24px rgba(0,0,0,.08);
+}
+#btm-btns button:hover { background: var(--c-ink); color: var(--c-bg); border-color: var(--c-ink); }
+#btm-btns button.accent { background: var(--c-ink); color: var(--c-bg); border-color: var(--c-ink); }
+#btm-btns button.accent:hover { background: #333; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+/* 팝업 레이어 */
+#popup-layer { position: absolute; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
+
+/* ══════════════════════════════════════════
+   에피소드 모달 (중앙 팝업)
+══════════════════════════════════════════ */
+#ep-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.45);
+  backdrop-filter: blur(4px);
+}
+#ep-overlay.on { display: flex; }
+.ep-card {
+  background: var(--c-bg);
+  border: 1px solid var(--c-rule);
+  max-width: 680px; width: 90%;
+  display: flex;
+}
+.ep-left  { flex: 1; padding: 48px 44px; border-right: 1px solid var(--c-rule); }
+.ep-right { width: 220px; padding: 48px 36px; display: flex; align-items: center; }
+.ep-eyebrow  { font-family: var(--f-mono); font-size: 16px; font-weight: 500; letter-spacing: .22em; color: var(--c-mid); text-transform: uppercase; display: block; margin-bottom: 16px; }
+#ep-stn      { font-family: var(--f-sans); font-size: 2.8rem; font-weight: 300; letter-spacing: -.03em; color: var(--c-ink); margin-bottom: 22px; }
+#ep-content  { font-size: 22px; font-weight: 400; line-height: 1.85; color: var(--c-mid); }
+#ep-comment  { font-size: 22px; font-weight: 400; font-style: italic; color: var(--c-ink); line-height: 1.7; }
+#ep-timer    { font-family: var(--f-mono); font-size: 16px; letter-spacing: .12em; color: var(--c-mid); margin-top: 18px; }
+
+/* ══════════════════════════════════════════
+   #8  결과
+══════════════════════════════════════════ */
+#s-result { gap: 24px; }
+#res-stn {
+  font-family: var(--f-sans);
+  font-size: clamp(3.5rem, 12vw, 9rem);
+  font-weight: 300; letter-spacing: -.04em;
+  line-height: .9; text-transform: uppercase;
+  color: var(--c-ink); text-align: center;
+}
+#res-sub { font-family: var(--f-mono); font-size: 18px; letter-spacing: .18em; color: var(--c-mid); text-transform: uppercase; margin-top: 8px; }
+#res-canvas { border: 1px solid var(--c-rule); max-width: min(90vw, 820px); }
+
+/* ══════════════════════════════════════════
+   #9  일기
+══════════════════════════════════════════ */
+#s-diary { flex-direction: row; padding: 0; align-items: stretch; justify-content: stretch; }
+#diary-map  { flex: 1; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--c-rule); padding: 48px; }
+#diary-side {
+  width: 560px; overflow-y: auto;
+  padding: 56px 44px;
+  display: flex; flex-direction: column; gap: 20px;
+  border-left: 1px solid var(--c-rule);
+}
+.d-h1   { font-family: var(--f-sans); font-size: 2.8rem; font-weight: 300; letter-spacing: -.04em; }
+.d-date { font-family: var(--f-mono); font-size: 16px; letter-spacing: .14em; color: var(--c-mid); text-transform: uppercase; padding-bottom: 20px; border-bottom: 1px solid var(--c-rule); }
+.d-entry { margin-bottom: 28px; }
+.d-stn  { font-family: var(--f-mono); font-size: 16px; font-weight: 600; letter-spacing: .2em; color: var(--c-ink); text-transform: uppercase; margin-bottom: 10px; }
+.d-txt  { font-size: 20px; font-weight: 400; color: var(--c-ink); line-height: 1.85; }
+.d-cmt  { font-size: 19px; font-style: italic; color: var(--c-mid); line-height: 1.75; margin-top: 8px; }
+.d-print-btn {
+  font-family: var(--f-mono); font-size: 18px; font-weight: 500; letter-spacing: .14em;
+  color: var(--c-mid); background: none; border: none; cursor: pointer;
+  text-transform: uppercase; border-bottom: 1px solid var(--c-rule);
+  padding-bottom: 8px; align-self: flex-start; margin-top: auto;
+  transition: color .2s;
+}
+.d-print-btn:hover { color: var(--c-ink); }
+
+/* ══════════════════════════════════════════
+   #10  프린트
+══════════════════════════════════════════ */
+#s-print { overflow: auto; align-items: flex-start; padding: 48px; background: #f4f4f4; }
+.pr-page {
+  background: var(--c-bg);
+  max-width: 600px; margin: 0 auto;
+  padding: 64px; box-shadow: 0 4px 32px rgba(0,0,0,.08);
+}
+.pr-h1  { font-family: var(--f-sans); font-size: 3rem; font-weight: 300; letter-spacing: -.04em; margin-bottom: 6px; }
+.pr-sub { font-family: var(--f-mono); font-size: 10px; letter-spacing: .2em; color: var(--c-mid); text-transform: uppercase; margin-bottom: 36px; padding-bottom: 36px; border-bottom: 1px solid var(--c-rule); }
+.pr-route { font-size: 14px; color: var(--c-mid); line-height: 1.8; margin-bottom: 36px; }
+.pr-entry { margin-bottom: 28px; padding-bottom: 28px; border-bottom: 1px solid var(--c-rule); }
+.pr-stn { font-family: var(--f-mono); font-size: 10px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; margin-bottom: 8px; }
+.pr-txt { font-size: 16px; font-weight: 400; line-height: 1.85; color: var(--c-ink); }
+.pr-cmt { font-size: 15px; font-style: italic; color: var(--c-mid); line-height: 1.75; margin-top: 6px; }
+.pr-btns { display: flex; gap: 12px; justify-content: center; margin-top: 28px; }
+@media print {
+  #s-print { background: #fff; padding: 0; }
+  .pr-btns { display: none; }
+  .pr-page { box-shadow: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ① 오프닝 -->
+<div id="s-open" class="screen on">
+  <span class="label" style="margin-bottom: 8px">Seoul Metro · 2026</span>
+  <div class="title-main">Play<br>Hooky</div>
+  <p class="title-sub">피곤한 A, 지하철에 앉아있다.<br>옆에 특별한 헤드폰이 놓여 있다.</p>
+  <button class="btn btn-fill" id="btn-open" style="margin-top: 12px">헤드폰 써보기 →</button>
+</div>
+
+<!-- ② 동기화 -->
+<div id="s-sync" class="screen">
+  <div class="sync-big">🎧</div>
+  <div class="sync-msg" id="sync-msg">헤드폰을 쓰는 중...</div>
+  <div class="bar-track" style="margin-top: 8px"><div class="bar-fill" id="sync-fill"></div></div>
+  <span class="label" id="sync-sub" style="margin-top: 16px">아바타 연결 대기 중</span>
+</div>
+
+<!-- ③ 스토리 -->
+<div id="s-story" class="screen">
+  <span class="label" style="margin-bottom: 8px">A의 독백</span>
+  <div class="story-card"><p class="story-text" id="story-txt"></p></div>
+  <div class="story-choices" id="story-choices"></div>
+</div>
+
+<!-- ④ 줌아웃 -->
+<div id="s-zoom" class="screen">
+  <p class="zoom-text" id="zoom-txt"></p>
+</div>
+
+<!-- ⑤~⑦ 게임 -->
+<div id="s-game" class="screen">
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div id="hud-left">
+      <span id="hud-sig">DEST: SEOUL FOREST 🌳</span>
+      <span id="hud-clock">ELAPSED: 00:00</span>
+    </div>
+    <button id="map-btn">Map View</button>
+    <div id="hud-right">
+      <div id="hud-rule"></div>
+      <div>
+        <div id="hud-dist">——— M</div>
+        <div id="hud-status">Standby</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="stn-display" style="opacity:0">
+    <span id="stn-eyebrow">current · stn</span>
+    <div id="stn-name">HONGDAE</div>
+  </div>
+
+  <div id="btm">
+    <div id="btm-label"></div>
+    <div id="btm-btns"></div>
+  </div>
+
+  <div id="popup-layer"></div>
+</div>
+
+<!-- 에피소드 모달 -->
+<div id="ep-overlay">
+  <div class="ep-card">
+    <div class="ep-left">
+      <span class="ep-eyebrow">Station Log</span>
+      <div id="ep-stn">역 이름</div>
+      <p id="ep-content">에피소드</p>
+      <div id="ep-timer"></div>
+    </div>
+    <div class="ep-right">
+      <p id="ep-comment">코멘트</p>
+    </div>
+  </div>
+</div>
+
+<!-- ⑧ 결과 -->
+<div id="s-result" class="screen">
+  <span class="label" style="margin-bottom: 8px">Journey Complete</span>
+  <div id="res-stn"></div>
+  <span id="res-sub"></span>
+  <canvas id="res-canvas" width="820" height="430" style="border:1px solid var(--c-rule);max-width:min(90vw,820px);margin-top:12px"></canvas>
+  <button class="btn" id="btn-to-diary" style="margin-top: 12px">오늘 일기 보기 →</button>
+</div>
+
+<!-- ⑨ 일기 -->
+<div id="s-diary" class="screen">
+  <div id="diary-map"><canvas id="diary-map-canvas" width="500" height="500"></canvas></div>
+  <div id="diary-side">
+    <div class="d-h1">Journey<br>Log</div>
+    <div class="d-date" id="d-date"></div>
+    <div id="d-entries"></div>
+    <button class="d-print-btn" id="btn-print-go">Print Diary →</button>
+  </div>
+</div>
+
+<!-- ⑩ 프린트 -->
+<div id="s-print" class="screen">
+  <div class="pr-page">
+    <div class="pr-h1">Play Hooky</div>
+    <div class="pr-sub" id="pr-date"></div>
+    <div class="pr-route" id="pr-route"></div>
+    <div id="pr-items"></div>
+  </div>
+  <div class="pr-btns">
+    <button class="btn btn-fill" onclick="window.print()">Print</button>
+    <button class="btn" onclick="location.reload()">Restart</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
